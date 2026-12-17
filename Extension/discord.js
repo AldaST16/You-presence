@@ -62,7 +62,49 @@ async function token(fields) {
   return { access: res.access_token, refresh, expires: Date.now() + Number(res.expires_in) * 1000 };
 }
 
-export async function authorize(recover = false) {
+// El navegador suele rechazar la promesa al cerrar la ventana. Si no lo
+// hace, reconocer solo la pestaña de este intento mediante su estado OAuth.
+async function waitForDiscord(url, state, signal) {
+  let tabId, closeTimer, timeout, cancel;
+  const stopped = new Promise((_, reject) => {
+    cancel = () => reject(new DiscordError('cancelled'));
+    timeout = setTimeout(() => reject(new DiscordError('noReturn')), 180000);
+  });
+  function identify(tab) {
+    if (tabId !== undefined || !Number.isInteger(tab?.id)) return;
+    for (const address of [tab.url, tab.pendingUrl]) {
+      if (!address?.startsWith('https://discord.com/oauth2/authorize?')) continue;
+      const params = new URL(address).searchParams;
+      if (params.get('state') === state && params.get('client_id') === CLIENT_ID) tabId = tab.id;
+    }
+  }
+  const updated = (_, change, tab) => { if (change.url || change.status) identify(tab); };
+  const removed = id => {
+    // El retorno válido también cierra la ventana. Darle prioridad.
+    if (id === tabId) closeTimer = setTimeout(cancel, 800);
+  };
+  if (signal?.aborted) {
+    clearTimeout(timeout);
+    throw new DiscordError('cancelled');
+  }
+  try {
+    signal?.addEventListener('abort', cancel, {once:true});
+    chrome.tabs.onCreated.addListener(identify);
+    chrome.tabs.onUpdated.addListener(updated);
+    chrome.tabs.onRemoved.addListener(removed);
+    // Una respuesta posterior al cierre o a la cancelación no se canjea.
+    return await Promise.race([chrome.identity.launchWebAuthFlow({url, interactive:true}), stopped]);
+  } finally {
+    clearTimeout(timeout);
+    clearTimeout(closeTimer);
+    signal?.removeEventListener('abort', cancel);
+    chrome.tabs.onCreated.removeListener(identify);
+    chrome.tabs.onUpdated.removeListener(updated);
+    chrome.tabs.onRemoved.removeListener(removed);
+  }
+}
+
+export async function authorize(recover = false, signal) {
   const verifier = randomKey(), state = randomKey();
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   const callback = redirect();
@@ -73,8 +115,9 @@ export async function authorize(recover = false) {
   });
   let result;
   try {
-    result = await chrome.identity.launchWebAuthFlow({url: url.href, interactive: true});
+    result = await waitForDiscord(url.href, state, signal);
   } catch (error) {
+    if (error instanceof DiscordError) throw error;
     // No registrar la URL ni datos del intercambio de autorización.
     const message = String(error?.message || '');
     if (/could not be loaded|failed to load|ERR_/i.test(message)) throw new DiscordError('authLoad');
@@ -82,6 +125,7 @@ export async function authorize(recover = false) {
     if (/interaction required|interacci[oó]n/i.test(message)) throw new DiscordError('consent');
     throw new DiscordError('authWindow');
   }
+  if (signal?.aborted) throw new DiscordError('cancelled');
   if (!result) throw new DiscordError('noReturn');
   const target = new URL(result);
   const params = new URLSearchParams(target.search);

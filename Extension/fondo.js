@@ -6,7 +6,7 @@ const PULSE = 'revisar-presencia', INTERVAL = 5100, KEEP = 600000;
 const local = chrome.storage.local, session = chrome.storage.session;
 const trusted = {accessLevel: 'TRUSTED_CONTEXTS'};
 const defaults = {enabled:true, link:true, progress:true, artist:true};
-let prefs, refresh, remote, access, state, signing = false, timer, alarmAt = 0;
+let prefs, refresh, remote, access, state, signing, timer, alarmAt = 0;
 const ready = (async () => {
   await Promise.all([local.setAccessLevel(trusted), session.setAccessLevel(trusted)]);
   const [disk, ram] = await Promise.all([local.get(['prefs','refresh','remote']), session.get(['access','state'])]);
@@ -107,7 +107,7 @@ async function sync() {
 function view() {
   const song = current();
   const visible = !!(remote && song && prefs.enabled && !changed(build(song,prefs),state.last));
-  return {prefs, linked:!!refresh, signing, error:state.error, code:state.code,
+  return {prefs, linked:!!refresh, signing:!!signing, error:state.error, code:state.code,
     waiting:state.due > Date.now(), visible, pendingRemoval:!!remote && (!prefs.enabled || !song),
     song:song && {title:song.title, artist:song.artist, web:song.web, start:song.start,length:song.length}};
 }
@@ -155,19 +155,25 @@ function kick() { return enqueue(update).catch(() => {}); }
 async function link() {
   await ready;
   if (signing || refresh || state.limit > Date.now() || state.due > Date.now()) return view();
-  signing = true;
+  const controller = new AbortController();
+  signing = {controller, done:finishLink(controller.signal)};
+  return signing.done;
+}
+
+async function finishLink(signal) {
   try {
     // Solo tras otro clic del usuario, intenta aprovechar un permiso ya concedido
     // si se perdió el retorno de la ventana. Si falta consentimiento, pídelo.
     const interrupted = state.error === 'cancelled' || state.error === 'noReturn';
     let data;
     try {
-      data = await authorize(interrupted);
+      data = await authorize(interrupted, signal);
     } catch (error) {
       if (!interrupted || error.message !== 'consent') throw error;
-      data = await authorize(false);
+      data = await authorize(false, signal);
     }
     await enqueue(async () => {
+      if (signal.aborted) throw new Error('cancelled');
       await credentials(data);
       resetError();
       prefs.enabled = true;
@@ -176,7 +182,7 @@ async function link() {
     });
   } catch (e) {
     await enqueue(async () => { fail(e); await session.set({state}); });
-  } finally { signing = false; }
+  } finally { signing = null; }
   return view();
 }
 
@@ -201,6 +207,11 @@ async function panel(data) {
   await ready;
   if (data.op === 'view') return view();
   if (data.op === 'connect') return link();
+  if (data.op === 'cancel') {
+    if (!signing) return view();
+    signing.controller.abort();
+    return signing.done;
+  }
   return enqueue(async () => {
     if (data.op === 'disconnect') await disconnect();
     if (data.op === 'retry' && refresh) resetError();

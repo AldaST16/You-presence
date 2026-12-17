@@ -1,7 +1,7 @@
 const el = id => document.getElementById(id);
 const connectLabel = el('connectLabel').textContent;
 const messages = {
-  cancelled: 'Se cerró la ventana de Discord. Pulsa el botón para volver a conectar.',
+  cancelled: 'Conexión cancelada. Puedes volver a intentarlo.',
   authLoad: 'No se pudo abrir Discord. Revisa tu conexión e inténtalo de nuevo.',
   consent: 'Inicia sesión en Discord y confirma el permiso para compartir tu música.',
   authWindow: 'No se pudo abrir la ventana de Discord. Vuelve a intentarlo.',
@@ -30,11 +30,12 @@ const clock = value => {
   const pad = t => String(t).padStart(2,'0');
   return (s >= 3600 ? Math.floor(s/3600) + ':' + pad(Math.floor(s/60)%60) : Math.floor(s/60)) + ':' + pad(s%60);
 };
-let busy = false, song;
+let busy = '', song, canCancel = false, revision = 0;
 
 function connectionState(signing, waiting) {
-  el('connect').disabled = !!(signing || waiting);
-  el('connectLabel').textContent = signing ? 'Esperando a Discord…' : waiting ? 'Espera unos segundos…' : connectLabel;
+  canCancel = !!signing;
+  el('connect').disabled = !!waiting && !canCancel;
+  el('connectLabel').textContent = canCancel ? 'Cancelar espera' : waiting ? 'Espera unos segundos…' : connectLabel;
 }
 
 function tick() {
@@ -77,22 +78,32 @@ function render(data) {
   for (const [id,key] of Object.entries(options)) el(id).checked = prefs[key];
 }
 async function send(op='view',extra={}) {
-  if (busy && op === 'view') return;
-  if (op !== 'view') busy = true;
+  // La ventana de autorización puede desaparecer sin resolver el mensaje
+  // inicial. Permitir consultar el estado y descartar respuestas antiguas.
+  if (op === 'view' && busy && busy !== 'connect') return;
+  if (op !== 'view') { busy = op; revision++; }
+  const request = revision;
   try {
     const data = await chrome.runtime.sendMessage({op,...extra});
-    if (op !== 'view' || !busy) render(data || {error:'unknown'});
-  } catch { render({error:'unknown'}); }
-  finally { if (op !== 'view') busy = false; }
+    if (request !== revision) return;
+    if (op === 'view' && busy === 'connect' && !data?.signing) {
+      busy = '';
+      revision++;
+    }
+    render(data || {error:'unknown'});
+  } catch { if (request === revision) render({error:'unknown'}); }
+  finally { if (op !== 'view' && request === revision) { busy = ''; revision++; } }
 }
 for (const [id,field] of Object.entries(options)) {
   el(id).onchange = () => send('set',{field,value:el(id).checked});
 }
 el('connect').onclick = () => {
-  if (busy || el('connect').disabled) return;
+  if (el('connect').disabled || (busy && busy !== 'connect')) return;
+  el('connect').disabled = true;
+  if (canCancel) return send('cancel');
   el('alert').hidden = true;
   el('status').textContent = 'Esperando autorización';
-  connectionState(true,false);
+  el('connectLabel').textContent = 'Abriendo Discord…';
   return send('connect');
 };
 el('retry').onclick = () => send('retry');
@@ -107,3 +118,4 @@ send();
 setInterval(() => { if (!document.hidden) tick(); }, 1000);
 setInterval(() => { if (!document.hidden) send(); }, 2000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) send(); });
+globalThis.addEventListener?.('focus', () => send());
