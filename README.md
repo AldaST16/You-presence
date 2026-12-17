@@ -1,6 +1,6 @@
 # You Presence
 
-**YouMusic · 2.0.3 beta 4** muestra en Discord la canción, el artista, la portada y el progreso de YouTube Music. Funciona en Brave y Chrome, tanto en una pestaña de [YouTube Music](https://music.youtube.com/) como en su aplicación web instalada en el mismo perfil. Se ejecuta en el navegador sin un programa auxiliar de Windows.
+**YouMusic · 2.0.4 beta 5** muestra en Discord la canción, el artista, la portada y el progreso de YouTube Music. Funciona en Brave y Chrome, tanto en una pestaña de [YouTube Music](https://music.youtube.com/) como en su aplicación web instalada en el mismo perfil. Se ejecuta en el navegador sin un programa auxiliar de Windows.
 
 La integración con Discord es experimental. Discord documenta el permiso de presencia para su Social SDK. El envío directo desde una extensión por la ruta de sesiones sin cliente está descrito por la comunidad. Puede fallar, estar restringido o cambiar. Conviene confirmar con Discord que el uso esté permitido antes de considerar cualquier distribución.
 
@@ -44,7 +44,7 @@ En caso de desconexión o cierre abrupto del navegador, la actividad anterior pu
 
 ## Ayuda y desconexión
 
-- Si la ventana se cerró antes de terminar, vuelve a pulsar **Conectar y compartir en Discord**. YouMusic intentará recuperar el permiso. Si Discord pide confirmación, revisa el nombre y los permisos antes de continuar. Espera a que la ventana se cierre sola.
+- Si cierras la ventana de Discord, puedes volver a pulsar **Conectar y compartir en Discord**. Si el navegador no informa del cierre, pulsa **Cancelar espera** en ese mismo botón. El intento también caduca a los tres minutos. YouMusic ignora respuestas posteriores a la cancelación y solo vuelve a solicitar acceso cuando lo pides.
 - Si ves **Discord no concedió el permiso de presencia**, revisa **Juegos → Social SDK → Primeros pasos** en el portal. El consentimiento del usuario y el alta de la aplicación son distintos. El formulario de alta solicita datos de contacto y presupone un juego. No inventes datos. Consulta con [soporte de Discord para desarrolladores](https://support-dev.discord.com/hc/requests/new) si admiten este uso en una extensión de música. Repetir la autorización sin cambiar el acceso de la aplicación puede dar el mismo resultado.
 - Si la conexión se interrumpe, comprueba el perfil de Chrome, la dirección de retorno y **Cliente público**. Si la ventana de Discord indica que el permiso no está disponible o devuelve un error 403, no intentes forzar el acceso.
 - Si una pista tarda en cambiar, espera unos segundos. Ante una respuesta 429 se respeta el tiempo de espera que indique Discord.

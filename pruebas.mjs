@@ -25,6 +25,11 @@ let now = 1797500000000;
 Date.now = () => now;
 const advance = seconds => {now += seconds*1000;};
 const event = () => ({addListener(fn) {this.fire=fn;}});
+function tabEvent() {
+  const listeners=new Set();
+  return {addListener:fn=>listeners.add(fn),removeListener:fn=>listeners.delete(fn),
+    count:()=>listeners.size,fire:(...args)=>Promise.all([...listeners].map(fn=>fn(...args)))};
+}
 function area() {
   let data = {};
   return {
@@ -75,7 +80,7 @@ globalThis.chrome = {
       if (flow==='duplicate') return callback+'?state='+state+'&state=ab&code=x';
       return callback+'?code=autoriza&state='+state;
     }},
-  tabs:{onRemoved:event()},
+  tabs:{onRemoved:tabEvent(),onCreated:tabEvent(),onUpdated:tabEvent()},
   alarms:{onAlarm:event(),async get(){return alarm;},async clear(){alarm=null;},
     async create(name,{when}) { alarm={name,scheduledTime:when}; }}
 };
@@ -432,4 +437,92 @@ test('un rechazo se respeta y el reintento pide permiso si Discord lo necesita',
   assert.deepEqual(prompts,['consent','consent','none','consent']);
   await command('disconnect');
   flow='ok';
+});
+
+test('el cierre de la pestaña correcta libera el botón aunque el navegador no responda',async t=>{
+  const start=chrome.identity.launchWebAuthFlow, tabs=chrome.tabs, count=calls.length;
+  const before=tabs.onRemoved.count();
+  t.after(()=>{chrome.identity.launchWebAuthFlow=start;});
+  const opened=Promise.withResolvers(), pending=Promise.withResolvers();
+  chrome.identity.launchWebAuthFlow=({url})=>{opened.resolve(url);return pending.promise;};
+  const attempt=command('connect');
+  const url=await opened.promise;
+  const unrelated=new URL(url);
+  unrelated.searchParams.set('state','otro');
+  await tabs.onCreated.fire({id:40,url:unrelated.href});
+  await tabs.onRemoved.fire(40);
+  await new Promise(resolve=>setTimeout(resolve,850));
+  assert.ok((await command()).signing);
+  await tabs.onCreated.fire({id:41});
+  await tabs.onUpdated.fire(41,{url},{id:41,url});
+  await tabs.onRemoved.fire(41);
+  assert.ok((await command()).signing);
+  const result=await attempt;
+  assert.equal(result.signing,false);
+  assert.equal(result.error,'cancelled');
+  assert.equal(tabs.onRemoved.count(),before);
+  assert.equal(tabs.onUpdated.count()+tabs.onCreated.count(),0);
+  pending.resolve(callback+'?code=tarde&state='+new URL(url).searchParams.get('state'));
+  await settle();
+  assert.equal(calls.length,count);
+  assert.equal((await command()).linked,false);
+});
+
+test('un retorno válido que coincide con el cierre sigue conectando',async t=>{
+  const start=chrome.identity.launchWebAuthFlow;
+  t.after(()=>{chrome.identity.launchWebAuthFlow=start;});
+  chrome.identity.launchWebAuthFlow=async({url})=>{
+    await chrome.tabs.onCreated.fire({id:42,pendingUrl:url});
+    await chrome.tabs.onRemoved.fire(42);
+    return callback+'?code=correcto&state='+new URL(url).searchParams.get('state');
+  };
+  assert.ok((await command('connect')).linked);
+  await command('disconnect');
+});
+
+test('el intento caduca si el navegador no informa del cierre ni devuelve un resultado',async t=>{
+  const start=chrome.identity.launchWebAuthFlow;
+  t.after(()=>{chrome.identity.launchWebAuthFlow=start;});
+  t.mock.timers.enable({apis:['setTimeout']});
+  const opened=Promise.withResolvers();
+  chrome.identity.launchWebAuthFlow=()=>{opened.resolve();return new Promise(()=>{});};
+  const attempt=command('connect');
+  await opened.promise;
+  t.mock.timers.tick(180000);
+  const view=await attempt;
+  assert.equal(view.error,'noReturn');
+  assert.equal(view.signing,false);
+  assert.equal(view.linked,false);
+});
+
+test('el panel permite cancelar y reintentar sin respuesta ni eventos de ventana',async t=>{
+  const start=chrome.identity.launchWebAuthFlow, count=calls.length;
+  t.after(()=>{chrome.identity.launchWebAuthFlow=start;});
+  const opened=Promise.withResolvers(), pending=Promise.withResolvers();
+  chrome.identity.launchWebAuthFlow=({url})=>{opened.resolve(url);return pending.promise;};
+  const elements=Object.fromEntries([...read('panel.html').matchAll(/ id="([^"]+)"/g)].map(([,id])=>[id,{}]));
+  const label=elements.connectLabel.textContent='Conectar y compartir en Discord';
+  const document={getElementById:id=>elements[id],body:{classList:{toggle(){}}},addEventListener(){}};
+  const events={};
+  runInNewContext(read('panel.js'),{document,chrome:{runtime:{sendMessage:data=>submit(data,panel)}},
+    setInterval(){},addEventListener:(k,fn)=>{events[k]=fn;}});
+  await settle();
+  const attempt=elements.connect.onclick();
+  const url=await opened.promise;
+  await events.focus();
+  assert.equal(elements.connectLabel.textContent,'Cancelar espera');
+  assert.equal(elements.connect.disabled,false);
+  await elements.connect.onclick();
+  await attempt;
+  assert.equal(elements.connectLabel.textContent,label);
+  assert.equal(elements.connect.disabled,false);
+  assert.equal((await command()).signing,false);
+  pending.resolve(callback+'?code=tarde&state='+new URL(url).searchParams.get('state'));
+  await settle();
+  assert.equal(calls.length,count);
+  chrome.identity.launchWebAuthFlow=start;
+  await elements.connect.onclick();
+  assert.ok(elements.setup.hidden);
+  assert.ok((await command()).linked);
+  await command('disconnect');
 });
