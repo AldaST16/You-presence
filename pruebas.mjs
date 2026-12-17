@@ -212,6 +212,99 @@ test('el lector evita publicar el título anterior si el enlace cambia primero',
   timers.get(520)();
   assert.equal(sent[2].id,info.video_id);
 });
+function coverPlayer() {
+  const events={}, timers=new Map(), sent=[];
+  const metadata={title:track.title,artist:track.artist,album:track.album};
+  const info={video_id:track.id,title:metadata.title};
+  const video={paused:false,currentTime:0,duration:215};
+  const details={videoId:track.id,thumbnail:{thumbnails:[{url:track.cover}]}};
+  const player={classList:{contains:()=>false},getVideoData:()=>info,getPlayerResponse:()=>({videoDetails:details}),
+    querySelector:()=>video};
+  const bar={img:{src:track.cover},hasAttribute:()=>false,addEventListener:(k,f)=>{events[k]=f;},
+    querySelector:key=>key==='.title'?{textContent:metadata.title}:key.includes('img')?bar.img:null};
+  const queue={data:{videoId:track.id},querySelector:s=>s==='img'?{src:track.cover}:null};
+  runInNewContext(read('lector.js'),{
+    URL,location:{href:'https://music.youtube.com/'},navigator:{mediaSession:{metadata}},
+    window:{addEventListener(){}},MutationObserver:class{observe(){}disconnect(){}},
+    CustomEvent:class{constructor(_,opts){this.detail=opts.detail;}},
+    document:{querySelector:s=>s==='ytmusic-player-bar'?bar:s.includes('#movie_player')?player:
+      s.startsWith('ytmusic-player-queue-item')?queue:null,
+      addEventListener:(k,f)=>{events[k]=f;},dispatchEvent:e=>sent.push(JSON.parse(e.detail))},
+    setTimeout:(f,ms)=>{timers.set(ms,f);return ms;},clearTimeout:ms=>timers.delete(ms),setInterval(){}
+  });
+  timers.get(75)();
+  assert.equal(sent[0].cover,track.cover);
+  function sample(event='playing'){events[event]({type:event});timers.get(75)();}
+  function change(id='99999999999',album='Otro disco'){
+    info.video_id=id;
+    info.title=metadata.title='Pista '+id;
+    metadata.album=album;
+    sample();
+  }
+  return {info,metadata,bar,queue,video,details,sent,sample,change,settle:()=>timers.get(520)()};
+}
+const newArt='https://lh3.googleusercontent.com/nueva=w512-h512-c-l90-rj';
+test('si se retrasa la portada, el cambio de título no publica la imagen anterior',()=>{
+  const p=coverPlayer();
+  p.change();
+  assert.equal(p.sent.length,1);
+  p.bar.img={src:newArt,currentSrc:track.cover};
+  p.sample('load');
+  p.settle();
+  assert.equal(p.sent.length,2);
+  const a=build(p.sent[1],prefs);
+  assert.equal(a.details,'Pista 99999999999');
+  assert.equal(a.assets.large_image,newArt);
+  assert.equal(a.assets.large_url,'https://music.youtube.com/watch?v=99999999999');
+});
+test('si cambia la imagen antes que el título, no se adelanta la portada siguiente',()=>{
+  const p=coverPlayer();
+  p.bar.img.src=newArt;
+  p.sample('load');
+  p.settle();
+  assert.equal(p.sent.length,1);
+  p.change();
+  assert.equal(p.sent[1].cover,newArt);
+});
+test('la cola de la nueva pista tiene prioridad sobre miniaturas desactualizadas',()=>{
+  const p=coverPlayer();
+  p.bar.data={videoId:track.id,thumbnail:{thumbnails:[{url:track.cover}]}};
+  p.queue.data={videoId:'99999999999',thumbnail:{thumbnails:[{url:newArt}]}};
+  p.change();
+  assert.equal(p.sent[1].cover,newArt);
+  p.sample();
+  assert.equal(p.sent.length,2);
+});
+test('pausa y saltos sin portada no arrastran la imagen, incluso si luego llega por srcset',()=>{
+  const p=coverPlayer();
+  p.video.paused=true;p.sample('pause');
+  p.video.paused=false;
+  p.metadata.artwork=[{src:track.cover}];
+  p.change();p.settle();
+  assert.equal(p.sent.at(-1).cover,'');
+  assert.ok(!build(p.sent.at(-1),prefs).assets);
+  p.change('88888888888');p.settle();
+  assert.equal(p.sent.at(-1).cover,'');
+  p.bar.img.currentSrc=newArt;
+  p.sample('load');
+  assert.equal(p.sent.at(-1).cover,newArt);
+  assert.equal(p.sent.at(-1).id,'88888888888');
+});
+test('dos pistas del mismo disco sí pueden compartir portada',()=>{
+  const p=coverPlayer();
+  p.change('99999999999',track.album);
+  p.settle();
+  assert.equal(p.sent.length,2);
+  assert.equal(p.sent[1].id,'99999999999');
+  assert.equal(p.sent[1].cover,track.cover);
+});
+test('una miniatura antigua en los datos del reproductor no tapa la nueva de la barra',()=>{
+  const p=coverPlayer();
+  p.info.thumbnail=p.details.thumbnail;
+  p.bar.img.src=newArt;
+  p.change();
+  assert.equal(p.sent[1].cover,newArt);
+});
 test('filtros de origen y separación del panel',async()=>{
   for (const wrong of [{url:'https://music.youtube.com.example.org/'},{frameId:1},{id:'otro'},{tab:{id:1,incognito:true}}])
     assert.equal(await submit(track,{...tab(1),...wrong}),'ignored');

@@ -16,38 +16,68 @@
       return u.href.length<=512 ? u.href : '';
     } catch {return '';}
   };
-  function albumCover(bar, meta, player, info, title) {
-    // El arte de Media Session puede ser la miniatura rectangular del vídeo.
-    // La barra y la cola seleccionada sí incluyen la portada del disco.
-    const barTitle = text(bar?.querySelector('.title'));
-    const barReady = !barTitle || normalize(barTitle)===normalize(title);
-    const elements = barReady ? [
-      bar?.querySelector('.thumbnail-image-wrapper img, .image img, img#img, img'),
-      document.querySelector('ytmusic-player #song-image img, ytmusic-player #thumbnail img, ytmusic-player .thumbnail img'),
-      document.querySelector('ytmusic-player-queue-item[selected] img, ytmusic-player-queue-item[play-button-state="playing"] img')
-    ] : [];
-    for (const image of elements) {
-      const src = square(image?.src) || square(image?.currentSrc);
-      if (src) return src;
-    }
-    let response;
-    try { response = player?.getPlayerResponse?.(); } catch {}
-    for (const list of [
-      barReady && bar?.data?.thumbnail?.thumbnails,
-      barReady && bar?.data?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails,
-      info?.thumbnail?.thumbnails,
-      response?.videoDetails?.thumbnail?.thumbnails,
-      meta?.artwork
-    ]) {
-      if (!list?.length) continue;
-      for (let i=list.length-1;i>=0;i--) {
-        const src=square(list[i]?.url || list[i]?.src);
-        if(src)return src;
-      }
+  const imageSelector = '.thumbnail-image-wrapper img, .image img, img#img, img';
+  const sourceId = data => videoId(data?.videoId) || videoId(data?.video_id) ||
+    videoId(data?.navigationEndpoint?.watchEndpoint?.videoId);
+  const sameTrack = (a,b) => !!a && !(a.id && b.id && a.id!==b.id) &&
+    normalize(a.title)===normalize(b.title) && normalize(a.artist)===normalize(b.artist);
+  function thumbnail(list) {
+    for (let i=(list?.length || 0)-1;i>=0;i--) {
+      const src=square(list[i]?.url || list[i]?.src);
+      if(src)return src;
     }
     return '';
   }
-  function currentTrack() {
+  // Conservar una sola referencia para reconocer la imagen que YouTube Music
+  // aún muestra durante el cambio, incluso si entre pistas hay una pausa.
+  let lastArtwork;
+  function albumCover(bar, meta, player, info, track, firstRead) {
+    const {id,title,artist,album}=track;
+    const queue=document.querySelector('ytmusic-player-queue-item[selected], ytmusic-player-queue-item[play-button-state="playing"]');
+    const row=queue?.data?.playlistPanelVideoRenderer || queue?.data;
+    const barData=bar?.data?.playlistPanelVideoRenderer || bar?.data;
+    const matches = s => !s || normalize(s)===normalize(title);
+    const ready = (data,label) => matches(label) && (!sourceId(data) || sourceId(data)===id);
+    const barReady=ready(barData,text(bar?.querySelector('.title')));
+    const rowReady=ready(row,text(queue?.querySelector('.song-title, .title')));
+    const same=sameTrack(lastArtwork,track);
+    const sameAlbum=album && artist && normalize(album)===normalize(lastArtwork?.album) &&
+      normalize(artist)===normalize(lastArtwork?.artist);
+    // Las imágenes con ID de pista son preferibles a un <img> reciclado.
+    // Dos pistas de un mismo disco pueden tener exactamente la misma URL.
+    let details;
+    try { details=player?.getPlayerResponse?.()?.videoDetails; } catch {}
+    const sources=[barReady && barData,rowReady && row,
+      matches(info?.title) && info,matches(details?.title) && details];
+    for (const data of sources) {
+      if (!id || sourceId(data)!==id) continue;
+      const src=thumbnail(data.thumbnail?.thumbnails) ||
+        thumbnail(data.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails);
+      if (src && (src!==lastArtwork?.cover || same || sameAlbum)) return src;
+    }
+    // A veces el <img> cambia antes que el título. No adelantar la portada
+    // de la siguiente canción mientras siga sonando la anterior.
+    if (same) return lastArtwork.cover;
+    function image(el) {
+      const src=square(el?.src);
+      if (src && src!==lastArtwork?.cover) return src;
+      return square(el?.currentSrc) || src;
+    }
+    const fromBar=barReady && image(bar?.querySelector(imageSelector));
+    const candidates=[
+      fromBar,
+      rowReady && image(queue?.querySelector('img')),
+      matches(meta?.title) && thumbnail(meta?.artwork),
+      barReady && thumbnail(barData?.thumbnail?.thumbnails),
+      barReady && thumbnail(barData?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails),
+      barReady && image(document.querySelector('ytmusic-player #song-image img, ytmusic-player #thumbnail img, ytmusic-player .thumbnail img'))
+    ];
+    const fresh=candidates.find(src=>src && src!==lastArtwork?.cover);
+    if (fresh) return fresh;
+    if (!firstRead && fromBar && sameAlbum) return fromBar;
+    return '';
+  }
+  function currentTrack(firstRead) {
     const bar = document.querySelector('ytmusic-player-bar');
     const player = document.querySelector('ytmusic-player #movie_player, #movie_player');
     const movie = player?.querySelector('video') ?? document.querySelector('ytmusic-player video');
@@ -75,20 +105,27 @@
     const title = (meta?.title || barTitle).trim();
     const artist = (meta?.artist || text(bar?.querySelector('.byline a')) || info?.author || '').trim();
     if (info?.title && normalize(info.title)!==normalize(title) && normalize(barTitle)!==normalize(title)) id='';
-    const cover = albumCover(bar,meta,player,info,title);
     const position = movie?.currentTime ?? player?.getCurrentTime?.() ?? 0;
     const duration = movie?.duration ?? player?.getDuration?.() ?? 0;
     const rate = movie?.playbackRate ?? 1;
     const album = (meta?.album || text(bar?.querySelector('.byline a[href*="/browse/MPRE"]'))).trim();
-    return {title:title.slice(0,400),artist:artist.slice(0,400),album:album.slice(0,400),
-      cover,id,ad:false,playing:true,position,duration,rate};
+    const track={title:title.slice(0,400),artist:artist.slice(0,400),album:album.slice(0,400),
+      id,ad:false,playing:true,position,duration,rate};
+    track.cover=albumCover(bar,meta,player,info,track,firstRead);
+    return track;
   }
-  let last='', sent=0, firstTimer, retryTimer, observedTitle, observedImage, previous;
+  let last='', sent=0, firstTimer, retryTimer, observedBar, observedTitle, observedImage, previous;
   const observer = new MutationObserver(()=>schedule());
   function observe() {
     const bar=document.querySelector('ytmusic-player-bar');
+    if (observedBar!==bar) {
+      observedBar?.removeEventListener?.('load',schedule,true);
+      observedBar=bar;
+      // La barra puede sustituir el elemento img completo al cargar una pista.
+      bar?.addEventListener?.('load',schedule,true);
+    }
     const title=bar?.querySelector('.title');
-    const img=bar?.querySelector('.thumbnail-image-wrapper img, .image img, img#img, img');
+    const img=bar?.querySelector(imageSelector);
     if(title===observedTitle && img===observedImage)return;
     observedTitle=title; observedImage=img; observer.disconnect();
     if(title)observer.observe(title,{subtree:true,childList:true,characterData:true});
@@ -96,12 +133,16 @@
   }
   function report(force=false, firstRead=false) {
     observe();
-    const data=currentTrack();
+    const data=currentTrack(firstRead);
     // Si solo cambió el enlace, esperar la segunda lectura ya programada.
     // Publicar ahora podría bloquear el título correcto durante 5,1 s.
     if (firstRead && data.id && previous?.id && data.id!==previous.id &&
         data.title===previous.title && data.artist===previous.artist) return;
+    // Dar a la barra hasta la segunda lectura para sustituir la portada.
+    // Si no llega, compartir la pista sin reutilizar la imagen anterior.
+    if (firstRead && data.playing && !data.cover && lastArtwork && !sameTrack(previous,data)) return;
     if (data.playing) previous=data;
+    if (data.cover) lastArtwork=data;
     // La posición avanza por sí sola. Solo se vuelve a enviar al saltar,
     // al cambiar el estado o para confirmar que la página sigue abierta.
     const signature=JSON.stringify({...data,position:0});

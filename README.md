@@ -1,6 +1,6 @@
 # You Presence
 
-**YouMusic · 2.0.4 beta 5** muestra en Discord la canción, el artista, la portada y el progreso de YouTube Music. Funciona en Brave y Chrome, tanto en una pestaña de [YouTube Music](https://music.youtube.com/) como en su aplicación web instalada en el mismo perfil. Se ejecuta en el navegador sin un programa auxiliar de Windows.
+**YouMusic · 2.0.5 beta 6** muestra en Discord la canción, el artista, la portada y el progreso de YouTube Music. Funciona en Brave y Chrome, tanto en una pestaña de [YouTube Music](https://music.youtube.com/) como en su aplicación web instalada en el mismo perfil. Se ejecuta en el navegador sin un programa auxiliar de Windows.
 
 La integración con Discord es experimental. Discord documenta el permiso de presencia para su Social SDK. El envío directo desde una extensión por la ruta de sesiones sin cliente está descrito por la comunidad. Puede fallar, estar restringido o cambiar. Conviene confirmar con Discord que el uso esté permitido antes de considerar cualquier distribución.
 
@@ -8,7 +8,7 @@ La integración con Discord es experimental. Discord documenta el permiso de pre
 
 1. En GitHub elige **Code → Download ZIP** y extrae el archivo en una carpeta estable.
 2. Abre `brave://extensions` o `chrome://extensions`, activa el modo de desarrollador y pulsa **Cargar extensión sin empaquetar**.
-3. Selecciona la carpeta **`Extension`** que contiene `manifest.json` y `config.js`. Esta copia privada ya incluye el identificador de la aplicación de Discord. La extensión requiere Chromium 120 o posterior.
+3. Selecciona la carpeta **`Extension`** que contiene `manifest.json` y `config.js`. La extensión ya incluye el identificador público de la aplicación de Discord. La extensión requiere Chromium 120 o posterior.
 4. Recarga YouTube Music y reproduce una canción. Abre YouMusic y pulsa **Conectar y compartir en Discord** si aún no has vinculado tu cuenta. Revisa los permisos antes de autorizar.
 5. Comprueba que el panel muestra **Actividad enviada a Discord** y revisa tu perfil. La visibilidad depende de tus ajustes de actividad en Discord.
 
@@ -38,7 +38,7 @@ La URL se obtiene del ID de la extensión de Chrome. El ID público de la aplica
 
 Con la autorización vigente, Chrome recuerda la opción de compartir. Utiliza el menú de extensiones → **YouMusic** para ver el estado, pausar el envío, mostrar el progreso, enlazar la canción o cambiar lo que aparece en la lista de miembros. Puedes fijar YouMusic a la barra de herramientas. Al pausar la música, cerrar la pestaña o aparecer un anuncio se intenta retirar la actividad. Si hay varias fuentes, tiene prioridad la última que comenzó a reproducir.
 
-YouMusic deja 5,1 segundos entre envíos a Discord. Si saltas de pista durante ese intervalo, solo envía la última cuando termina la espera. Pasado ese tiempo, envía el cambio en cuanto lo detecta. Si el enlace cambia antes que el título y el artista, vuelve a leer el reproductor a los 520 ms para evitar enviar los datos anteriores.
+YouMusic deja 5,1 segundos entre envíos a Discord. Si saltas de pista durante ese intervalo, solo envía la última cuando termina la espera. Pasado ese tiempo, envía el cambio en cuanto lo detecta. Si el enlace cambia antes que el título o la portada, vuelve a leer el reproductor a los 520 ms. YouMusic da prioridad a la imagen asociada a la pista actual. Si solo encuentra la portada de la pista anterior y no puede confirmar que sea del mismo disco, envía la canción sin imagen hasta que se cargue la nueva.
 
 En caso de desconexión o cierre abrupto del navegador, la actividad anterior puede quedar visible hasta que caduque en Discord. No hay garantía de que Discord muestre la portada, el enlace ni la barra de tiempo en todos los clientes.
 

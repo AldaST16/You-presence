@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "YouMusic",
   "description": "Comparte lo que escuchas en YouTube Music en tu perfil de Discord. Extensión independiente y no oficial para Chrome.",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "action": {
     "default_title": "YouMusic",
     "default_popup": "panel.html",
@@ -41,7 +41,7 @@
       "run_at": "document_idle"
     }
   ],
-  "version_name": "2.0.4 beta 5",
+  "version_name": "2.0.5 beta 6",
   "permissions": [
     "identity",
     "storage",
