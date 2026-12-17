@@ -52,6 +52,7 @@ globalThis.indexedDB = {open() {
   return request;
 }};
 let flow = 'ok', auth, alarm;
+const prompts = [];
 const disk = area(), ram = area();
 globalThis.chrome = {
   runtime:{id:extensionId,getURL,onMessage:event(),onStartup:event(),onInstalled:event()},
@@ -60,8 +61,11 @@ globalThis.chrome = {
     async launchWebAuthFlow({url,interactive}) {
       auth = new URL(url);
       assert.equal(interactive,true);
+      prompts.push(auth.searchParams.get('prompt'));
       const state = auth.searchParams.get('state');
       if (flow==='cancel') throw Error('The user did not approve access.');
+      if (flow==='refused') return callback+'?state='+state+'&error=access_denied';
+      if (flow==='retry' && prompts.at(-1)==='none') return callback+'?state='+state+'&error=login_required';
       if (flow==='load') throw Error('The authorization page could not be loaded.');
       if (flow==='scope') return callback+'?state='+state+'&error=invalid_scope';
       if (flow==='consent') return callback+'?state='+state+'&error=consent_required';
@@ -164,6 +168,45 @@ test('lector en pestaña y app, portada cuadrada, pausa y anuncio',()=>{
     listeners.pagehide(); assert.ok(sent.closed);
   }
 });
+test('el lector evita publicar el título anterior si el enlace cambia primero',()=>{
+  const timers=new Map(), events={}, sent=[];
+  const info={video_id:track.id,title:track.title};
+  const title={textContent:track.title}, artist={textContent:track.artist};
+  const bar={hasAttribute:()=>false,querySelector:s=>s==='.title'?title:s==='.byline a'?artist:null};
+  const player={classList:{contains:()=>false},getVideoData:()=>info,querySelector:()=>({paused:false})};
+  const metadata={title:track.title,artist:track.artist,album:track.album};
+  runInNewContext(read('lector.js'),{
+    navigator:{mediaSession:{metadata}},window:{addEventListener(){}},
+    MutationObserver:class{observe(){}disconnect(){}},CustomEvent:class{constructor(_,opts){this.detail=opts.detail;}},
+    document:{querySelector:s=>s==='ytmusic-player-bar'?bar:s.includes('#movie_player')?player:null,
+      addEventListener:(k,f)=>{events[k]=f;},dispatchEvent:e=>sent.push(JSON.parse(e.detail))},
+    setTimeout:(f,ms)=>{timers.set(ms,f);return ms;},clearTimeout:ms=>timers.delete(ms),setInterval(){}
+  });
+  timers.get(75)();
+  assert.equal(sent[0].title,track.title);
+  info.video_id='99999999999';
+  events.playing();
+  timers.get(75)();
+  assert.equal(sent.length,1);
+  // El reproductor y la barra se actualizan antes que Media Session.
+  info.title=title.textContent='Dos';
+  artist.textContent='Otro artista';
+  events.playing();
+  timers.get(75)();
+  assert.equal(sent[1].title,'Dos');
+  assert.equal(sent[1].artist,'Otro artista');
+  assert.equal(sent[1].id,info.video_id);
+  assert.equal(sent[1].album,'');
+  timers.get(520)();
+  assert.equal(sent.length,2);
+  // Dos versiones con idéntico título y artista se distinguen en la segunda lectura.
+  info.video_id='88888888888';
+  events.playing();
+  timers.get(75)();
+  assert.equal(sent.length,2);
+  timers.get(520)();
+  assert.equal(sent[2].id,info.video_id);
+});
 test('filtros de origen y separación del panel',async()=>{
   for (const wrong of [{url:'https://music.youtube.com.example.org/'},{frameId:1},{id:'otro'},{tab:{id:1,incognito:true}}])
     assert.equal(await submit(track,{...tab(1),...wrong}),'ignored');
@@ -178,17 +221,48 @@ test('PKCE rechaza retornos alterados y cancelación sin intercambiar el código
   assert.equal(calls.length,0);
   flow='ok';
 });
-test('recuperación con el mismo permiso y avisos OAuth2 específicos',async()=>{
+test('la conexión muestra errores sin solicitar más permisos ni publicar',async()=>{
   for(const [type,kind] of [['load','authLoad'],['scope','scope'],['consent','consent']]){
     flow=type;
-    const result=await command('recover');
+    const result=await command('connect');
     assert.equal(result.error,kind);
     assert.equal(result.linked,false);
-    assert.equal(auth.searchParams.get('prompt'),'none');
+    assert.equal(auth.searchParams.get('prompt'),'consent');
     assert.equal(auth.searchParams.get('scope'),'openid sdk.social_layer_presence');
     assert.equal(calls.length,0);
   }
   flow='ok';
+});
+test('el panel ofrece una sola acción y permite reintentar sin instrucciones de desarrollo',async()=>{
+  const html=read('panel.html');
+  assert.doesNotMatch(html + read('panel.js'),/OAuth2|Cliente público|Redirect|Social SDK|Recuperar autorización|clipboard|discord.com\/developers/i);
+  assert.equal(html.split('<section id="setup"')[1].split('</section>')[0].match(/<button\b/g).length,1);
+  const elements=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(([,id])=>[id,{}]));
+  const label='Conectar y compartir en Discord';
+  assert.ok(html.includes('id="connectLabel">'+label+'<'));
+  elements.connectLabel.textContent=label;
+  const requests=[];
+  let reply={prefs,linked:false,waiting:false,error:'',song:{...track,start:now,length:215000}};
+  const document={getElementById:id=>elements[id],body:{classList:{toggle(){}}},addEventListener(){}};
+  const runtime={async sendMessage({op}){requests.push(op);return reply;}};
+  runInNewContext(read('panel.js'),{document,chrome:{runtime},setInterval(){}});
+  await settle();
+  assert.deepEqual(requests,['view']);
+  assert.equal(elements.setup.hidden,false);
+  assert.ok(elements.controls.hidden && elements.footer.hidden && elements.alert.hidden);
+  assert.equal(elements.title.textContent,track.title);
+  reply={...reply,error:'cancelled'};
+  const attempt=elements.connect.onclick();
+  assert.ok(elements.connect.disabled);
+  elements.connect.onclick();
+  await attempt;
+  assert.deepEqual(requests,['view','connect']);
+  assert.ok(!elements.alert.hidden && elements.retry.hidden && !elements.connect.disabled);
+  assert.equal(elements.connectLabel.textContent,label);
+  reply={...reply,error:'',linked:true,visible:true};
+  await elements.connect.onclick();
+  assert.deepEqual(requests,['view','connect','connect']);
+  assert.ok(elements.setup.hidden && elements.alert.hidden && !elements.controls.hidden && !elements.footer.hidden);
 });
 test('autorización, estado, S256, enlace, artista y progreso en milisegundos',async()=>{
   const view=await command('connect');
@@ -331,4 +405,31 @@ test('se filtran URL arbitrarias, documentos antiguos y duraciones inválidas',(
   assert.ok(!a.timestamps && !a.details_url && !a.assets);
   assert.ok(!changed(a,a));
   assert.equal(choose(players,now+46000),null);
+});
+
+test('tras cerrar la ventana solo un nuevo clic intenta recuperar el permiso',async()=>{
+  prompts.length=0;
+  flow='cancel';
+  assert.equal((await command('connect')).error,'cancelled');
+  await command();
+  await wake();
+  assert.deepEqual(prompts,['consent']);
+  flow='ok';
+  assert.ok((await command('connect')).linked);
+  assert.deepEqual(prompts,['consent','none']);
+  await command('disconnect');
+});
+
+test('un rechazo se respeta y el reintento pide permiso si Discord lo necesita',async()=>{
+  prompts.length=0;
+  flow='refused';
+  assert.equal((await command('connect')).error,'refused');
+  assert.deepEqual(prompts,['consent']);
+  flow='cancel';
+  assert.equal((await command('connect')).error,'cancelled');
+  flow='retry';
+  assert.ok((await command('connect')).linked);
+  assert.deepEqual(prompts,['consent','consent','none','consent']);
+  await command('disconnect');
+  flow='ok';
 });
