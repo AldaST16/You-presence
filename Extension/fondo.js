@@ -152,12 +152,21 @@ async function update() {
 }
 function kick() { return enqueue(update).catch(() => {}); }
 
-async function link(recover = false) {
+async function link() {
   await ready;
-  if (signing || refresh || state.limit > Date.now()) return view();
+  if (signing || refresh || state.limit > Date.now() || state.due > Date.now()) return view();
   signing = true;
   try {
-    const data = await authorize(recover);
+    // Solo tras otro clic del usuario, intenta aprovechar un permiso ya concedido
+    // si se perdió el retorno de la ventana. Si falta consentimiento, pídelo.
+    const interrupted = state.error === 'cancelled' || state.error === 'noReturn';
+    let data;
+    try {
+      data = await authorize(interrupted);
+    } catch (error) {
+      if (!interrupted || error.message !== 'consent') throw error;
+      data = await authorize(false);
+    }
     await enqueue(async () => {
       await credentials(data);
       resetError();
@@ -191,7 +200,7 @@ async function disconnect() {
 async function panel(data) {
   await ready;
   if (data.op === 'view') return view();
-  if (data.op === 'connect' || data.op === 'recover') return link(data.op === 'recover');
+  if (data.op === 'connect') return link();
   return enqueue(async () => {
     if (data.op === 'disconnect') await disconnect();
     if (data.op === 'retry' && refresh) resetError();

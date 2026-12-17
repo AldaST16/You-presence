@@ -2,7 +2,7 @@
 [hidden] { display:none !important }
 :root { color-scheme:dark; --mint:#72efbf; --ink:#f3f7f6; --quiet:#a7b2b5; --line:#2e383c }
 body { margin:0; width:356px; background:#111619; color:var(--ink); font:13px/1.4 "Segoe UI",system-ui,sans-serif }
-header,footer,.url,.song,.source,#time,label { display:flex; align-items:center }
+header,footer,.song,.source,#time,label { display:flex; align-items:center }
 header { padding:16px 18px 14px; gap:9px }
 h1,h2,p { margin:0 }
 h1 { flex:1; font-size:18px; letter-spacing:-.55px; font-weight:670 }
@@ -31,15 +31,18 @@ h2 { font-size:16px; line-height:1.25; font-weight:650; letter-spacing:-.25px }
 progress { height:4px; flex:1; border:none; appearance:none }
 progress::-webkit-progress-bar { border-radius:4px; background:#475858 }
 progress::-webkit-progress-value { border-radius:4px; background:var(--mint) }
-#setup,#controls { margin:17px 0 14px }
-#setup p,#confirm p { margin:8px 0; color:#c9d0d3 }
-#setup .hint { color:var(--quiet); font-size:12px; line-height:1.4; margin:10px 0 12px }
-.url { padding:9px 9px 9px 11px; background:#1f292d; gap:9px; border-radius:9px }
-output { flex:1; word-break:break-all; color:#dce8e8; font:11.5px/1.4 Consolas,monospace; user-select:all }
+#setup { padding:16px 0 18px }
+#alert:not([hidden]) + #setup { padding-top:2px }
+#privacy { margin:10px auto 0; color:var(--quiet); font-size:12px; line-height:1.45; text-align:center; text-wrap:balance }
+#controls { margin:17px 0 14px }
+#confirm p { margin:8px 0; color:#c9d0d3 }
 button { border:0; border-radius:8px; font:600 12px/1.4 "Segoe UI",system-ui,sans-serif; color:var(--ink); background:#35434a; padding:7px 10px; cursor:pointer }
 button:hover { filter:brightness(1.15) }
 button:disabled { opacity:.62; cursor:default }
-.primary { background:var(--mint); color:#0a3027; width:100%; height:40px; font-size:14px; border-radius:10px }
+.primary { display:flex; align-items:center; justify-content:center; gap:10px; background:var(--mint);
+  color:#0a3027; width:100%; min-height:44px; font-size:14px; font-weight:650; border-radius:12px }
+.primary:disabled svg { display:none }
+.primary:not(:disabled):active { filter:brightness(.92) }
 label,footer { justify-content:space-between }
 label { min-height:38px; cursor:pointer }
 .main-option { font-size:15px; font-weight:600; border-bottom:1px solid var(--line); padding-bottom:8px; margin-bottom:4px }
@@ -60,4 +63,3 @@ footer a { color:#c3d0d0 }
   body { margin:clamp(20px,8vh,80px) 0; width:398px; padding:8px; border-radius:23px;
     box-shadow:0 20px 70px #0005; border:1px solid var(--line) }
 }
-#recover { width:100%; margin-top:5px; background:transparent; color:#b1d6c9 }

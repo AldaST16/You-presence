@@ -51,12 +51,11 @@
     const bar = document.querySelector('ytmusic-player-bar');
     const player = document.querySelector('ytmusic-player #movie_player, #movie_player');
     const movie = player?.querySelector('video') ?? document.querySelector('ytmusic-player video');
-    const meta = navigator.mediaSession?.metadata;
-    const title = (meta?.title || text(bar?.querySelector('.title'))).trim();
-    const artist = (meta?.artist || text(bar?.querySelector('.byline a'))).trim();
+    let meta = navigator.mediaSession?.metadata;
+    const barTitle = text(bar?.querySelector('.title'));
     const playing = movie ? !movie.paused && !movie.ended : navigator.mediaSession?.playbackState === 'playing';
     const ad = !!player?.classList.contains('ad-showing') || !!bar?.hasAttribute('ad-playing');
-    if (!playing || !title || ad) return {title:'',artist:'',cover:'',id:'',ad};
+    if (!playing || !(meta?.title || barTitle) || ad) return {title:'',artist:'',cover:'',id:'',ad};
     let info, url;
     try {
       info = player?.getVideoData?.();
@@ -69,8 +68,13 @@
       }
     }
     if (!id) id=videoId(meta?.artwork?.[0]?.src?.match(/\/vi(?:_webp)?\/([\w-]{11})\//)?.[1]);
-    if (info?.title && normalize(info.title)!==normalize(title) &&
-        normalize(text(bar?.querySelector('.title')))!==normalize(title)) id='';
+    // Media Session puede conservar la pista anterior cuando la barra y el
+    // reproductor ya muestran la nueva. No mezclar sus datos.
+    if (barTitle && normalize(info?.title)===normalize(barTitle) &&
+        normalize(meta?.title)!==normalize(barTitle)) meta=null;
+    const title = (meta?.title || barTitle).trim();
+    const artist = (meta?.artist || text(bar?.querySelector('.byline a')) || info?.author || '').trim();
+    if (info?.title && normalize(info.title)!==normalize(title) && normalize(barTitle)!==normalize(title)) id='';
     const cover = albumCover(bar,meta,player,info,title);
     const position = movie?.currentTime ?? player?.getCurrentTime?.() ?? 0;
     const duration = movie?.duration ?? player?.getDuration?.() ?? 0;
@@ -79,7 +83,7 @@
     return {title:title.slice(0,400),artist:artist.slice(0,400),album:album.slice(0,400),
       cover,id,ad:false,playing:true,position,duration,rate};
   }
-  let last='', sent=0, firstTimer, retryTimer, observedTitle, observedImage;
+  let last='', sent=0, firstTimer, retryTimer, observedTitle, observedImage, previous;
   const observer = new MutationObserver(()=>schedule());
   function observe() {
     const bar=document.querySelector('ytmusic-player-bar');
@@ -90,9 +94,14 @@
     if(title)observer.observe(title,{subtree:true,childList:true,characterData:true});
     if(img)observer.observe(img,{attributes:true,attributeFilter:['src','srcset']});
   }
-  function report(force=false) {
+  function report(force=false, firstRead=false) {
     observe();
     const data=currentTrack();
+    // Si solo cambió el enlace, esperar la segunda lectura ya programada.
+    // Publicar ahora podría bloquear el título correcto durante 5,1 s.
+    if (firstRead && data.id && previous?.id && data.id!==previous.id &&
+        data.title===previous.title && data.artist===previous.artist) return;
+    if (data.playing) previous=data;
     // La posición avanza por sí sola. Solo se vuelve a enviar al saltar,
     // al cambiar el estado o para confirmar que la página sigue abierta.
     const signature=JSON.stringify({...data,position:0});
@@ -105,7 +114,7 @@
     if(event?.type==='seeked' || event?.type==='pageshow')seek=true;
     clearTimeout(firstTimer);
     clearTimeout(retryTimer);
-    firstTimer=setTimeout(()=>{report(seek);seek=false;},75);
+    firstTimer=setTimeout(()=>{report(seek,true);seek=false;},75);
     retryTimer=setTimeout(report,520);
   }
   for (const event of ['playing','pause','ended','seeked','ratechange','durationchange','loadedmetadata','yt-navigate-finish','emptied'])

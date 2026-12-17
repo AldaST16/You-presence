@@ -28,17 +28,14 @@
       </div>
     </section>
     <div id="alert" role="alert" hidden><span id="notice"></span> <button id="retry" hidden>Reintentar</button></div>
-    <section id="setup" hidden>
-      <h2>Conecta tu aplicación</h2>
-      <p>Copia esta dirección. En <a id="portal" target="_blank" rel="noreferrer">OAuth2 de Discord ↗</a>, pulsa <b>Añadir Redirect</b> y pégala.</p>
-      <div class="url">
-        <output id="redirect"></output>
-        <button id="copy">Copiar</button>
-      </div>
-      <p>Activa <b>Cliente público</b> y guarda los cambios. Si Discord exige habilitar su Social SDK, revisa los requisitos antes de continuar.</p>
-      <p class="hint">Conexión experimental. Discord incluye permisos de amigos. Esta extensión solo usa la presencia y guarda la autorización en este perfil de Chrome.</p>
-      <button class="primary" id="connect">Conectar y compartir en Discord</button>
-      <button id="recover" title="Utiliza el permiso de esta aplicación si ya lo concediste a Discord">Recuperar autorización</button>
+    <section id="setup" aria-label="Conexión con Discord" hidden>
+      <button class="primary" id="connect" aria-describedby="privacy">
+        <span id="connectLabel">Conectar y compartir en Discord</span>
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 15 15 5M5 5h10v10"/>
+        </svg>
+      </button>
+      <p id="privacy">El permiso de Discord incluye funciones de amigos. YouMusic solo comparte lo que escuchas.</p>
     </section>
     <section id="controls" hidden>
       <label class="main-option">Compartir en Discord<input type="checkbox" role="switch" id="enabled"></label>
@@ -51,7 +48,7 @@
         <button id="cancel">Cancelar</button><button id="yes">Desconectar</button>
       </div>
     </section>
-    <footer><a href="https://music.youtube.com/" target="_blank" rel="noreferrer">Abrir YouTube Music ↗</a><span id="origin">Chrome</span></footer>
+    <footer id="footer" hidden><a href="https://music.youtube.com/" target="_blank" rel="noreferrer">Abrir YouTube Music ↗</a><span id="origin"></span></footer>
   </main>
 </body>
 </html>
