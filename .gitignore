@@ -1,0 +1,12 @@
+# Configuración de la instalación local
+/Extension/config.js
+.env
+.env.*
+*.pem
+*.key
+*.crx
+*.zip
+node_modules/
+*.log
+Thumbs.db
+.DS_Store

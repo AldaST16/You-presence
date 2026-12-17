@@ -1,0 +1,8 @@
+{
+  "name": "youmusic-pruebas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test pruebas.mjs"
+  }
+}
