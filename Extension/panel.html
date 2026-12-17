@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YouMusic</title>
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.js"></script>
+</head>
+<body>
+  <header>
+    <img width="32" height="32" src="marca.png" alt="">
+    <h1>You<span>Music</span></h1>
+    <small>BETA</small>
+  </header>
+  <main>
+    <section class="track" aria-label="Reproductor">
+      <div class="source"><span class="light"></span><span id="status" role="status">Comprobando conexión…</span></div>
+      <div class="song">
+        <div class="record" aria-hidden="true"><i></i></div>
+        <div class="meta">
+          <h2 id="title">YouTube Music</h2>
+          <p id="artist">Esperando reproducción</p>
+        </div>
+      </div>
+      <div id="time" hidden>
+        <span id="elapsed"></span><progress id="progress" max="1" value="0" aria-label="Progreso"></progress><span id="total"></span>
+      </div>
+    </section>
+    <div id="alert" role="alert" hidden><span id="notice"></span> <button id="retry" hidden>Reintentar</button></div>
+    <section id="setup" hidden>
+      <h2>Conecta tu aplicación</h2>
+      <p>Copia esta dirección. En <a id="portal" target="_blank" rel="noreferrer">OAuth2 de Discord ↗</a>, pulsa <b>Añadir Redirect</b> y pégala.</p>
+      <div class="url">
+        <output id="redirect"></output>
+        <button id="copy">Copiar</button>
+      </div>
+      <p>Activa <b>Cliente público</b> y guarda los cambios. Si Discord exige habilitar su Social SDK, revisa los requisitos antes de continuar.</p>
+      <p class="hint">Conexión experimental. Discord incluye permisos de amigos. Esta extensión solo usa la presencia y guarda la autorización en este perfil de Chrome.</p>
+      <button class="primary" id="connect">Conectar y compartir en Discord</button>
+      <button id="recover" title="Utiliza el permiso de esta aplicación si ya lo concediste a Discord">Recuperar autorización</button>
+    </section>
+    <section id="controls" hidden>
+      <label class="main-option">Compartir en Discord<input type="checkbox" role="switch" id="enabled"></label>
+      <label>Mostrar progreso<input type="checkbox" role="switch" id="progressPref"></label>
+      <label>Incluir enlace a la canción<input type="checkbox" role="switch" id="link"></label>
+      <label>Artista en la lista de miembros<input type="checkbox" role="switch" id="artistPref"></label>
+      <button id="disconnect">Desconectar cuenta</button>
+      <div id="confirm" hidden>
+        <p>Se borrará la autorización local y se pedirá a Discord que la revoque. Para volver tendrás que iniciar sesión.</p>
+        <button id="cancel">Cancelar</button><button id="yes">Desconectar</button>
+      </div>
+    </section>
+    <footer><a href="https://music.youtube.com/" target="_blank" rel="noreferrer">Abrir YouTube Music ↗</a><span id="origin">Chrome</span></footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "YouMusic",
+  "description": "Comparte lo que escuchas en YouTube Music en tu perfil de Discord. Extensión independiente y no oficial para Chrome.",
+  "version": "2.0.2",
+  "action": {
+    "default_title": "YouMusic",
+    "default_popup": "panel.html",
+    "default_icon": "marca.png"
+  },
+  "icons": {
+    "128": "marca.png"
+  },
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxOTs9WW9rnXIZNcsXOlTpMeqOQ9H+jXhN3pifR2xzaW68gDcBnisS8vVu+49MshuTv4bF+H+/qR+fSLpNu5oPw/enEJ2erlp9pBLiZKO5ZzKM47002faMGEvrFPLrCkH165V/ZYDcTy2L6MwDsOmJJUWooryGe6lyGiGNbJPmux75hrjpHLuBbfcNY8Uk7QryQWOmgcmmlsaAQpOLaWxDu6izqqdBCaYcwMSpyQo2Snrcqs3ioYSVQuZ1njYJygZw8X0TWOx+a664sCpEnrlMmqaEkFLrd+uNAS0vYXatuF3Csfy+d3ZBUzk9tL0m7YksX0EqoNSwsEZkdXUea4boQIDAQAB",
+  "host_permissions": [
+    "https://discord.com/*"
+  ],
+  "background": {
+    "type": "module",
+    "service_worker": "fondo.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "enlace.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "lector.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ],
+  "version_name": "2.0.2 beta 3",
+  "permissions": [
+    "identity",
+    "storage",
+    "alarms"
+  ],
+  "incognito": "not_allowed",
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; connect-src https://discord.com; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+  }
+}
