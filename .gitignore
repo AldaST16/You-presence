@@ -1,5 +1,4 @@
-# Configuración de la instalación local
-/Extension/config.js
+# Secretos y archivos generados
 .env
 .env.*
 *.pem

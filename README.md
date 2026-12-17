@@ -4,19 +4,21 @@
 
 La integración con Discord es experimental. Discord documenta el permiso de presencia para su Social SDK. El envío directo desde una extensión por la ruta de sesiones sin cliente está descrito por la comunidad. Puede fallar, estar restringido o cambiar. Conviene confirmar con Discord que el uso esté permitido antes de considerar cualquier distribución.
 
-## Configuración local
+## Instalar desde GitHub
 
-1. Clona el repositorio o descomprime el ZIP de GitHub.
-2. Copia [config.example.js](config.example.js) a `Extension/config.js`. Sustituye `TU_APPLICATION_ID` en la copia por el identificador numérico de tu aplicación del [portal de Discord](https://discord.com/developers/applications). Conserva las comillas.
-3. Comprueba que `Extension/config.js` se queda en tu equipo. Git lo ignora para evitar incluir datos de la instalación. Nunca introduzcas contraseñas, tokens ni secretos de cliente en el código.
+1. En GitHub elige **Code → Download ZIP** y extrae el archivo en una carpeta estable.
+2. Abre `brave://extensions` o `chrome://extensions`, activa el modo de desarrollador y pulsa **Cargar extensión sin empaquetar**.
+3. Selecciona la carpeta **`Extension`** que contiene `manifest.json` y `config.js`. Esta copia privada ya incluye el identificador de la aplicación de Discord. La extensión requiere Chromium 120 o posterior.
+4. Recarga YouTube Music y reproduce una canción. Abre YouMusic y pulsa **Conectar y compartir en Discord** si aún no has vinculado tu cuenta. Revisa los permisos antes de autorizar.
+5. Comprueba que el panel muestra **Actividad enviada a Discord** y revisa tu perfil. La visibilidad depende de tus ajustes de actividad en Discord.
 
 ## Actualizar una instalación existente
 
-Conserva la carpeta que usaste para cargar la extensión y su archivo `config.js`. Actualiza los demás archivos en esa misma ubicación y pulsa **Volver a cargar** en `brave://extensions` o `chrome://extensions`. Después recarga YouTube Music una vez. Desinstalar la extensión borraría las preferencias y la clave de almacenamiento local.
+Copia el contenido completo de `Extension`, incluido `config.js`, en la carpeta que usaste para cargar la extensión. Pulsa **Volver a cargar** en `brave://extensions` o `chrome://extensions`. Después recarga YouTube Music una vez. Desinstalar la extensión borraría las preferencias y la clave de almacenamiento local.
 
-## Primera conexión
+## Usar otra aplicación de Discord (opcional)
 
-1. Abre `brave://extensions` o `chrome://extensions`, activa el modo de desarrollador, pulsa **Cargar extensión sin empaquetar** y elige la carpeta `Extension` que contiene `manifest.json`. La extensión requiere Chromium 120 o posterior.
+1. Desconecta la cuenta antes de cambiar de aplicación. Usa [config.example.js](config.example.js) como plantilla para cambiar el identificador en `Extension/config.js` y vuelve a cargar la extensión. Nunca introduzcas contraseñas, tokens ni secretos de cliente en el código.
 2. En el panel pulsa **Copiar**. Abre **OAuth2 de Discord** o ve al [portal de aplicaciones](https://discord.com/developers/applications) y elige tu aplicación → OAuth2.
 3. En **Redirecciones** pulsa **Añadir Redirect**, pega la dirección exacta de abajo, activa **Cliente público** y guarda los cambios. Hazlo solo si tu aplicación admite ser cliente público. Esta opción se aplica a toda la aplicación de Discord. No restablezcas la clave secreta.
 4. Si Discord exige habilitar el Social SDK, revisa los requisitos y los términos en el portal. Describe el proyecto como lo que es. Si la integración para música no reúne los requisitos, consulta con el soporte de Discord antes de continuar.
@@ -62,7 +64,7 @@ Las pruebas simulan el navegador y Discord. Puedes ejecutarlas desde la raíz de
 node --test pruebas.mjs
 ```
 
-Para las pruebas se utiliza un identificador ficticio. La extensión instalada lee tu propia configuración local.
+Las pruebas importan el mismo archivo `Extension/config.js` que usa la extensión. Las respuestas de Discord se simulan en memoria.
 
 - [OAuth2 de Discord](https://docs.discord.com/developers/topics/oauth2)
 - [Permisos de presencia del Social SDK](https://docs.discord.com/developers/discord-social-sdk/core-concepts/oauth2-scopes)

@@ -4,21 +4,9 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync, readdirSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {registerHooks} from 'node:module';
-
-// Las pruebas funcionan en una copia limpia y nunca leen el identificador personal.
-const CLIENT_ID = '1234567890123456789';
-const mockConfig = 'data:text/javascript,export const CLIENT_ID=' + encodeURIComponent(JSON.stringify(CLIENT_ID));
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier === './config.js' && context.parentURL?.startsWith(new URL('./Extension/', import.meta.url).href)) {
-      return {url: mockConfig, shortCircuit: true};
-    }
-    return nextResolve(specifier, context);
-  }
-});
-const {build, choose, record, changed} = await import('./Extension/musica.js');
-const {authorize} = await import('./Extension/discord.js');
+import {CLIENT_ID} from './Extension/config.js';
+import {build, choose, record, changed} from './Extension/musica.js';
+import {authorize} from './Extension/discord.js';
 
 const read = file => readFileSync(new URL('./Extension/' + file,import.meta.url),'utf8');
 const manifest = JSON.parse(read('manifest.json'));
@@ -111,6 +99,17 @@ const change=(field,value)=>command('set',{field,value});
 const wake=()=>{ alarm=null; return chrome.alarms.onAlarm.fire({name:'revisar-presencia'}); };
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 await import('./Extension/fondo.js');
+
+test('el paquete contiene la configuración y los recursos de la extensión',()=>{
+  const files = new Set(readdirSync(new URL('./Extension/', import.meta.url)));
+  for (const file of [
+    'config.js', 'discord.js', 'musica.js', 'privado.js', 'panel.css', 'panel.js',
+    manifest.background.service_worker, manifest.action.default_popup,
+    ...manifest.content_scripts.flatMap(script => script.js),
+    ...Object.values(manifest.icons), manifest.action.default_icon
+  ]) assert.ok(files.has(file), 'Falta Extension/' + file);
+  assert.match(read('config.js'), /^\s*export const CLIENT_ID = '[1-9][0-9]{16,19}';\s*$/);
+});
 
 test('YouMusic conserva su identidad OAuth2 y el nombre de la actividad de Discord',()=>{
   assert.equal(manifest.name,'YouMusic');
