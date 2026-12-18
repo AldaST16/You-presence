@@ -26,13 +26,7 @@ Copia el contenido completo de `Extension`, incluido `config.js`, en la carpeta 
 6. En el panel de YouMusic pulsa **Conectar y compartir en Discord**. Revisa el nombre de tu aplicación y los permisos en la ventana de Discord. Solo tú decides si autorizas. Al aceptar, se intentará compartir automáticamente la pista activa y las siguientes.
 7. **Actividad enviada a Discord** significa que hubo una respuesta satisfactoria del servicio. Comprueba la visibilidad en tu perfil y revisa la privacidad de actividad en Discord si hace falta. Prueba cambiar de pista y pausar.
 
-Dirección para **Redirecciones** de OAuth2
 
-```text
-https://gblmdjbiiohbhmemakeflgjgnobhcgkb.chromiumapp.org/discord
-```
-
-La URL se obtiene del ID de la extensión de Chrome. El ID público de la aplicación de Discord es otro. No compartas contraseñas, códigos de autorización, enlaces de retorno con parámetros ni tokens.
 
 ## Uso diario
 
@@ -45,10 +39,7 @@ En caso de desconexión o cierre abrupto del navegador, la actividad anterior pu
 ## Ayuda y desconexión
 
 - Si cierras la ventana de Discord, puedes volver a pulsar **Conectar y compartir en Discord**. Si el navegador no informa del cierre, pulsa **Cancelar espera** en ese mismo botón. El intento también caduca a los tres minutos. YouMusic ignora respuestas posteriores a la cancelación y solo vuelve a solicitar acceso cuando lo pides.
-- Si ves **Discord no concedió el permiso de presencia**, revisa **Juegos → Social SDK → Primeros pasos** en el portal. El consentimiento del usuario y el alta de la aplicación son distintos. El formulario de alta solicita datos de contacto y presupone un juego. No inventes datos. Consulta con [soporte de Discord para desarrolladores](https://support-dev.discord.com/hc/requests/new) si admiten este uso en una extensión de música. Repetir la autorización sin cambiar el acceso de la aplicación puede dar el mismo resultado.
-- Si la conexión se interrumpe, comprueba el perfil de Chrome, la dirección de retorno y **Cliente público**. Si la ventana de Discord indica que el permiso no está disponible o devuelve un error 403, no intentes forzar el acceso.
-- Si una pista tarda en cambiar, espera unos segundos. Ante una respuesta 429 se respeta el tiempo de espera que indique Discord.
-- Usa **Desconectar cuenta** antes de desinstalar. Se intenta cerrar la sesión y revocar el permiso, y se eliminan las credenciales locales. También puedes quitarlas desde Ajustes de usuario → Aplicaciones autorizadas en Discord.
+
 
 ## Datos y límites
 
